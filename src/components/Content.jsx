@@ -1,14 +1,30 @@
 import React, { useState } from "react";
 import { CiDollar } from "react-icons/ci";
-import { FiSearch, FiEdit2, FiTrash2, FiChevronDown } from "react-icons/fi";
+import { FiCalendar } from "react-icons/fi";
+import { HiOutlineReceiptTax } from "react-icons/hi";
+import { BiCategory } from "react-icons/bi";
 import { MdDelete } from "react-icons/md";
 import { FaRegEdit } from "react-icons/fa";
+import axios from "axios";
 
 function Content() {
+  const conn = async() => {
+    try {
+      const res = await axios.post(
+        "http://localhost:8080/blog/create",
+        object
+      );
+      console.log(res.data);
+    } catch (error) {
+      console.error(error);
+    }
+    
+  };
+
   const [activeTab, setActiveTab] = useState("expenses");
   const [showForm, setShowForm] = useState(false);
   const [expense, setExpense] = useState([]);
-
+  const [editIndex, setEditIndex] = useState(null);
 
   const [formData, setFormData] = useState({
     amount: "",
@@ -19,10 +35,17 @@ function Content() {
 
   const addexpense = (e) => {
     e.preventDefault();
-
     if (!formData.amount || !formData.description) return;
 
-    setExpense([...expense, formData]);
+    if (editIndex !== null) {
+      const updated = [...expense];
+      updated[editIndex] = formData;
+      setExpense(updated);
+      setEditIndex(null);
+    } else {
+      setExpense([...expense, formData]);
+    }
+
     setFormData({
       amount: "",
       description: "",
@@ -32,53 +55,84 @@ function Content() {
 
     setShowForm(false);
   };
-  const deletelist = (indexToDelete) => {
-  setExpense(expense.filter((_, index) => index !== indexToDelete));
-};
+
+  const deletelist = (index) => {
+    setExpense(expense.filter((_, i) => i !== index));
+  };
+
+  const editExpense = (index) => {
+    setFormData(expense[index]);
+    setEditIndex(index);
+    setShowForm(true);
+  };
+
+  const totalExpenses = expense.reduce(
+    (sum, item) => sum + Number(item.amount),
+    0
+  );
+
+  const currentMonth = new Date().getMonth();
+  const currentYear = new Date().getFullYear();
+
+  const thisMonthExpenses = expense
+    .filter((item) => {
+      if (!item.date) return false;
+      const d = new Date(item.date);
+      return (
+        d.getMonth() === currentMonth && d.getFullYear() === currentYear
+      );
+    })
+    .reduce((sum, item) => sum + Number(item.amount), 0);
+
+  const totalTransactions = expense.length;
+
+  const totalCategories = new Set(
+    expense.map((item) => item.category).filter(Boolean)
+  ).size;
+
   return (
     <>
       <div className="grid grid-cols-4 gap-4 p-2 m-4">
         <div className="border rounded-xl p-4">
           <div className="flex justify-between items-center">
             <p className="text-sm text-gray-500">Total Expenses</p>
-            <CiDollar />
+            <CiDollar size={22} className="text-gray-400" />
           </div>
-          <div className="mt-4">
-            <p className="text-2xl font-semibold">$0.00</p>
-          </div>
+          <p className="text-2xl font-semibold mt-4">
+            ${totalExpenses.toFixed(2)}
+          </p>
         </div>
 
         <div className="border rounded-xl p-4">
           <div className="flex justify-between items-center">
             <p className="text-sm text-gray-500">This Month</p>
-            <CiDollar />
+            <FiCalendar size={20} className="text-gray-400" />
           </div>
-          <div className="mt-4">
-            <p className="text-2xl font-semibold">$0.00</p>
-          </div>
+          <p className="text-2xl font-semibold mt-4">
+            ${thisMonthExpenses.toFixed(2)}
+          </p>
         </div>
 
         <div className="border rounded-xl p-4">
           <div className="flex justify-between items-center">
             <p className="text-sm text-gray-500">Total Transactions</p>
-            <CiDollar />
+            <HiOutlineReceiptTax size={22} className="text-gray-400" />
           </div>
-          <div className="mt-4">
-            <p className="text-2xl font-semibold">0</p>
-          </div>
+          <p className="text-2xl font-semibold mt-4">
+            {totalTransactions}
+          </p>
         </div>
 
         <div className="border rounded-xl p-4">
           <div className="flex justify-between items-center">
             <p className="text-sm text-gray-500">Categories</p>
-            <CiDollar />
+            <BiCategory size={22} className="text-gray-400" />
           </div>
-          <div className="mt-4">
-            <p className="text-2xl font-semibold">0</p>
-          </div>
+          <p className="text-2xl font-semibold mt-4">
+            {totalCategories}
+          </p>
         </div>
       </div>
-
       <div className="flex justify-between items-center mt-4 px-4">
         <div className="flex gap-2 bg-gray-100 p-1 rounded-full">
           <button
@@ -100,8 +154,11 @@ function Content() {
         </div>
 
         <button
-          onClick={() => setShowForm(true)}
-          className="flex items-center gap-2 bg-black text-white px-4 py-2 rounded-lg"
+          onClick={() => {
+            setShowForm(true);
+            setEditIndex(null);
+          }}
+          className="bg-black text-white px-4 py-2 rounded-lg"
         >
           + Add Expense
         </button>
@@ -109,64 +166,50 @@ function Content() {
       {activeTab === "expenses" && (
         <div className="border rounded-2xl p-6 mt-6 mx-4">
           <h2 className="text-lg font-medium mb-4">Expense History</h2>
-          <div className="flex gap-4 mb-10">
-            <div className="flex items-center gap-2 bg-gray-100 px-4 py-3 rounded-xl flex-1">
-              <FiSearch className="text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search expenses..."
-                className="bg-transparent outline-none w-full text-sm"
-              />
-            </div>
 
-            <select className="flex items-center gap-2 bg-gray-100 px-4 py-3 rounded-xl text-sm">
-              <option>Select a category</option>
-              <option>Healthcare</option>
-              <option>Food & Dining</option>
-              <option>Transportation</option>
-              <option>Shopping</option>
-              <option>Bills&utilities</option>
-              <option>Healthcare</option>
-              <option>Travel</option>
-              <option>Education</option>
-              <option>Personal Care</option>
-              <option>Other</option>
-            </select>
-    
-
-            <select className="flex items-center gap-2 bg-gray-100 px-4 py-3 rounded-xl text-sm">
-              <option>Date</option>
-              <option>Amount</option>
-              <option>Category</option>
-            </select>
-          </div>
           {expense.length === 0 ? (
             <div className="text-center text-gray-500 py-16">
-              No expenses recorded yet. Add your first expense to get started!
+              No expenses recorded yet.
             </div>
           ) : (
-            <table className="w-full text-left">
-              <thead className="border-b">
-                <tr className="text-sm text-gray-500">
-                  <th>Date</th>
-                  <th>Description</th>
-                  <th>Category</th>
-                  <th>Amount</th>
-                  <th>Actions</th>
+            <table className="w-full border-collapse">
+              <thead className="border-b text-sm text-gray-500">
+                <tr>
+                  <th className="text-left px-4 py-3">Date</th>
+                  <th className="text-left px-4 py-3">Description</th>
+                  <th className="text-left px-4 py-3">Category</th>
+                  <th className="text-right px-4 py-3">Amount</th>
+                  <th className="text-center px-4 py-3">Actions</th>
                 </tr>
               </thead>
+
               <tbody>
                 {expense.map((item, index) => (
-                  <tr key={index} className="">
-                    <td>{item.date}</td>
-                    <td>{item.description}</td>
-                    <td className=""> <div className="bg-green-400 w-30 rounded-lg p-1 flex items-center content-center">{item.category}</div></td>
-                    <td className="font-semibold">${item.amount}</td>
-                    <td>
-                      <button onClick={()=>deletelist(index)} className="p-2 border mt-2 rounded-lg">
+                  <tr
+                    key={index}
+                    className="border-b last:border-b-0 hover:bg-gray-50"
+                  >
+                    <td className="px-4 py-3">{item.date}</td>
+                    <td className="px-4 py-3">{item.description}</td>
+                    <td className="px-4 py-3">
+                      <span className="bg-green-400 text-white text-sm px-2 py-1 rounded-lg">
+                        {item.category}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold">
+                      ${item.amount}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <button
+                        onClick={() => deletelist(index)}
+                        className="p-2 border rounded-lg hover:bg-red-50"
+                      >
                         <MdDelete />
                       </button>
-                      <button className="p-2 border ml-2 mt-2 rounded-lg" onClick={()=> edititem(item)}>
+                      <button
+                        onClick={() => editExpense(index)}
+                        className="p-2 border rounded-lg ml-2 hover:bg-gray-100"
+                      >
                         <FaRegEdit />
                       </button>
                     </td>
@@ -177,18 +220,18 @@ function Content() {
           )}
         </div>
       )}
-
       {showForm && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center">
           <div className="bg-white rounded-xl p-6 w-full max-w-md">
-            <h2 className="text-lg font-semibold mb-4">Add Expense</h2>
+            <h2 className="text-lg font-semibold mb-4">
+              {editIndex !== null ? "Edit Expense" : "Add Expense"}
+            </h2>
 
-            <form className="space-y-4">
-              <p className="font-bold">Amount($):</p>
+            <form onSubmit={addexpense} className="space-y-4">
               <input
                 type="number"
+                placeholder="Amount"
                 value={formData.amount}
-                placeholder="0.00"
                 onChange={(e) =>
                   setFormData({ ...formData, amount: e.target.value })
                 }
@@ -197,8 +240,8 @@ function Content() {
 
               <input
                 type="text"
+                placeholder="Description"
                 value={formData.description}
-                placeholder="Enter Expense Description..."
                 onChange={(e) =>
                   setFormData({ ...formData, description: e.target.value })
                 }
@@ -212,16 +255,11 @@ function Content() {
                 }
                 className="w-full border p-2 rounded-lg"
               >
-                <option value="">Select a category</option>
-                <option>Healthcare</option>
-                <option>Food & Dining</option>
-                <option>Transportation</option>
+                <option value="">Select category</option>
+                <option>Food</option>
+                <option>Transport</option>
                 <option>Shopping</option>
-                <option>Bills&utilities</option>
-                <option>Healthcare</option>
-                <option>Travel</option>
-                <option>Education</option>
-                <option>Personal Care</option>
+                <option>Health</option>
                 <option>Other</option>
               </select>
 
@@ -238,16 +276,15 @@ function Content() {
                 <button
                   type="button"
                   onClick={() => setShowForm(false)}
-                  className="px-4 py-2 border rounded-lg"
+                  className="border px-4 py-2 rounded-lg"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  onClick={addexpense}
-                  className="px-4 py-2 bg-black text-white rounded-lg"
+                  className="bg-black text-white px-4 py-2 rounded-lg"
                 >
-                  Add
+                  {editIndex !== null ? "Update" : "Add"}
                 </button>
               </div>
             </form>
@@ -257,4 +294,5 @@ function Content() {
     </>
   );
 }
+
 export default Content;
